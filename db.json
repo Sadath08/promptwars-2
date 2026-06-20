@@ -1,0 +1,38 @@
+[
+  {
+    "id": "1781941374751",
+    "timestamp": "2026-06-20T07:42:54.751Z",
+    "mood": 4,
+    "sleep": 5,
+    "subject": "Physics",
+    "daysUntilExam": 10,
+    "journal": "Physics mock test went badly. Feeling stressed and anxious about upcoming boards."
+  },
+  {
+    "id": "1781941997946",
+    "timestamp": "2026-06-20T07:53:17.947Z",
+    "mood": 4,
+    "sleep": 5,
+    "subject": "Physics",
+    "daysUntilExam": 10,
+    "journal": "Physics mock test went badly. Feeling stressed and anxious about upcoming boards."
+  },
+  {
+    "id": "1781942178453",
+    "timestamp": "2026-06-20T07:56:18.454Z",
+    "mood": 5,
+    "sleep": 7,
+    "subject": "Math",
+    "daysUntilExam": 5,
+    "journal": "Good study day"
+  },
+  {
+    "id": "1781942501249",
+    "timestamp": "2026-06-20T08:01:41.249Z",
+    "mood": 6,
+    "sleep": 7,
+    "subject": "Chemistry",
+    "daysUntilExam": 14,
+    "journal": "Feeling okay today, studied organic chemistry for 2 hours."
+  }
+]

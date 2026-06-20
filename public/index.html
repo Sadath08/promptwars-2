@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MindCode — AI Stress Pattern Decoder</title>
+  <meta name="description" content="MindCode decodes hidden stress patterns for exam students using AI-powered journaling and mood analysis.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter','sans-serif'], display: ['Outfit','sans-serif'] },
+          colors: {
+            calm: { 50:'#f0f4ff', 100:'#dfe8ff', 200:'#c0d0ff', 300:'#93b0ff', 400:'#6188ff', 500:'#3d63ff', 600:'#2845e0', 700:'#1e35b8' },
+            lavender: { 50:'#f8f5ff', 100:'#efe8ff', 200:'#e0d0ff', 300:'#c9a8ff', 400:'#b07aff', 500:'#9747ff', 600:'#7e2aff' },
+            mint: { 50:'#f0fdf4', 100:'#dcfce7', 200:'#bbf7d0', 300:'#86efac', 400:'#4ade80' }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body { font-family:'Inter',sans-serif; background:linear-gradient(160deg,#f0f4ff 0%,#f8f5ff 40%,#f0fdf4 100%); min-height:100vh; }
+    .heading { font-family:'Outfit',sans-serif; }
+    .glass { background:rgba(255,255,255,0.78); backdrop-filter:blur(14px); border:1px solid rgba(255,255,255,0.5); }
+    .lift { transition:transform .2s,box-shadow .2s; }
+    .lift:hover { transform:translateY(-3px); box-shadow:0 12px 30px -8px rgba(61,99,255,0.15); }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+    .fade-up { animation:fadeUp .4s ease-out forwards; }
+    @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+    .float { animation:float 4s ease-in-out infinite; }
+    @keyframes pulse-slow { 0%,100%{opacity:.7} 50%{opacity:1} }
+    .pulse-slow { animation:pulse-slow 3s ease-in-out infinite; }
+    ::-webkit-scrollbar { width:5px; } ::-webkit-scrollbar-thumb { background:#d1d5db; border-radius:10px; }
+    input[type=range]::-webkit-slider-thumb { appearance:none; width:20px; height:20px; border-radius:50%; background:#3d63ff; cursor:pointer; border:3px solid white; box-shadow:0 2px 6px rgba(61,99,255,.4); }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen text-slate-800">
+
+  <!-- ─── REMINDER BANNER ─── -->
+  <div id="reminder-banner" class="hidden bg-gradient-to-r from-calm-500 to-lavender-500 text-white px-4 py-2.5 text-center text-sm font-medium z-40 relative">
+    <span>Haven't checked in today? Take 2 minutes for yourself 💙</span>
+    <button onclick="switchTab('checkin');document.getElementById('reminder-banner').classList.add('hidden')" class="underline ml-2 font-semibold hover:text-calm-100">Go to Check-in</button>
+    <button onclick="document.getElementById('reminder-banner').classList.add('hidden')" class="absolute right-4 top-1/2 -translate-y-1/2 text-white/70 hover:text-white font-bold">✕</button>
+  </div>
+
+  <!-- ─── CRISIS OVERRIDE ─── -->
+  <div id="crisis-override" class="hidden fixed inset-0 z-50 bg-rose-50 flex items-center justify-center p-4 sm:p-8 fade-up">
+    <div class="max-w-2xl w-full bg-white/95 border border-rose-200 p-8 sm:p-12 rounded-3xl shadow-2xl text-center">
+      <div class="w-20 h-20 bg-rose-100 rounded-full flex items-center justify-center text-4xl mx-auto mb-6 pulse-slow">❤️</div>
+      <h1 class="heading text-3xl sm:text-4xl font-extrabold text-rose-900 mb-4">You matter, and support is here</h1>
+      <p class="text-rose-700 text-lg mb-8 max-w-lg mx-auto leading-relaxed">It sounds like you're going through a very heavy time. You don't have to carry this alone. Please reach out — these lines are free, confidential, and 24/7.</p>
+      <div class="space-y-3 text-left max-w-md mx-auto mb-8">
+        <div class="flex items-center justify-between p-4 bg-rose-50 border border-rose-100 rounded-xl">
+          <div><div class="font-bold text-rose-900">iCall</div><div class="text-xs text-rose-600">TISS Helpline</div></div>
+          <a href="tel:9152987821" class="px-4 py-2 bg-rose-600 text-white rounded-lg font-semibold text-sm hover:bg-rose-700">9152987821</a>
+        </div>
+        <div class="flex items-center justify-between p-4 bg-rose-50 border border-rose-100 rounded-xl">
+          <div><div class="font-bold text-rose-900">Vandrevala Foundation</div><div class="text-xs text-rose-600">24/7 Crisis Support</div></div>
+          <a href="tel:18602662345" class="px-4 py-2 bg-rose-600 text-white rounded-lg font-semibold text-sm hover:bg-rose-700">1860-2662-345</a>
+        </div>
+        <div class="flex items-center justify-between p-4 bg-rose-50 border border-rose-100 rounded-xl">
+          <div><div class="font-bold text-rose-900">AASRA</div><div class="text-xs text-rose-600">Suicide Prevention</div></div>
+          <a href="tel:912227546669" class="px-4 py-2 bg-rose-600 text-white rounded-lg font-semibold text-sm hover:bg-rose-700">91-22-27546669</a>
+        </div>
+        <div class="flex items-center justify-between p-4 bg-rose-50 border border-rose-100 rounded-xl">
+          <div><div class="font-bold text-rose-900">Emergency</div><div class="text-xs text-rose-600">Police/Medical</div></div>
+          <a href="tel:112" class="px-4 py-2 bg-slate-800 text-white rounded-lg font-semibold text-sm hover:bg-slate-900">112</a>
+        </div>
+      </div>
+      <p class="text-rose-600 text-sm italic mb-6">Please talk to a trusted adult, counselor, or doctor immediately.</p>
+      <button onclick="dismissCrisis()" class="px-6 py-2.5 text-rose-800 hover:bg-rose-100 border border-rose-200 rounded-xl font-medium text-sm">Return to Dashboard</button>
+    </div>
+  </div>
+
+  <!-- ─── HEADER ─── -->
+  <header id="app-header" class="sticky top-0 z-30 w-full glass border-b border-calm-100/40 px-4 py-3 sm:px-8 flex items-center justify-between shadow-sm">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-calm-500 to-lavender-500 flex items-center justify-center shadow-lg shadow-calm-200/50">
+        <!-- Brain/Code icon -->
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9.5 2A5.5 5.5 0 0 0 4 7.5c0 1.58.68 3 1.76 4L4 16l3.5-2 1 4 2-3 2 3 1-4 3.5 2-1.76-4.5A5.48 5.48 0 0 0 17 7.5 5.5 5.5 0 0 0 11.5 2h-2z"/>
+          <path d="M8 7h.01M12 7h.01"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="heading text-xl font-extrabold tracking-tight text-slate-900">Mind<span class="text-calm-500">Code</span></h1>
+        <p class="text-[11px] text-slate-500 -mt-0.5">AI Stress Pattern Decoder</p>
+      </div>
+    </div>
+    <button onclick="openHelplineModal()" class="px-4 py-2 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-sm font-semibold rounded-xl flex items-center gap-2 shadow-sm">
+      <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span> Need to talk?
+    </button>
+  </header>
+
+  <!-- ─── TABS ─── -->
+  <nav id="app-nav" class="max-w-4xl mx-auto w-full px-4 mt-6">
+    <div class="flex bg-slate-200/50 p-1.5 rounded-2xl gap-1">
+      <button onclick="switchTab('checkin')" id="tab-checkin" class="flex-1 py-3 text-center rounded-xl text-sm font-semibold heading transition-all bg-white text-calm-600 shadow-sm">📝 Daily Check-in</button>
+      <button onclick="switchTab('insights')" id="tab-insights" class="flex-1 py-3 text-center rounded-xl text-sm font-semibold heading transition-all text-slate-500 hover:text-slate-800">📊 Pattern Insights</button>
+      <button onclick="switchTab('chat')" id="tab-chat" class="flex-1 py-3 text-center rounded-xl text-sm font-semibold heading transition-all text-slate-500 hover:text-slate-800">💬 Talk to MindCode</button>
+    </div>
+  </nav>
+
+  <!-- ─── MAIN ─── -->
+  <main id="app-main" class="flex-1 max-w-4xl mx-auto w-full p-4 sm:p-6 mb-12">
+
+    <!-- ========== TAB 1: CHECK-IN ========== -->
+    <section id="pane-checkin" class="space-y-6">
+      <!-- Hero illustration -->
+      <div class="glass rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
+        <!-- Decorative blobs -->
+        <div class="absolute -top-10 -right-10 w-40 h-40 bg-calm-200/30 rounded-full blur-2xl"></div>
+        <div class="absolute -bottom-10 -left-10 w-32 h-32 bg-lavender-200/30 rounded-full blur-2xl"></div>
+        <div class="absolute top-6 right-6 float hidden sm:block">
+          <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
+            <circle cx="40" cy="40" r="36" fill="#dfe8ff" opacity=".5"/>
+            <text x="40" y="48" text-anchor="middle" font-size="32">🧘</text>
+          </svg>
+        </div>
+
+        <h2 class="heading text-2xl font-bold text-slate-900 mb-1">Today's Check-in</h2>
+        <p class="text-sm text-slate-500 mb-6">Log your metrics and feelings. MindCode will decode your patterns.</p>
+
+        <form id="checkin-form" class="space-y-5 relative z-10">
+          <!-- Mood -->
+          <div>
+            <div class="flex justify-between items-center mb-2">
+              <label class="font-semibold text-slate-700 text-sm">How is your mood?</label>
+              <span id="mood-label" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-calm-100 text-calm-700">Neutral (5/10)</span>
+            </div>
+            <input type="range" id="checkin-mood" min="1" max="10" value="5" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer" oninput="updateMood(this.value)">
+            <div class="flex justify-between text-[11px] text-slate-400 mt-1"><span>1 — Overwhelmed</span><span>10 — Excellent</span></div>
+          </div>
+
+          <!-- Grid: Sleep + Days -->
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block font-semibold text-slate-700 text-sm mb-1.5">Sleep Hours</label>
+              <input type="number" id="checkin-sleep" min="0" max="24" step="0.5" value="7" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-calm-400 focus:bg-white text-sm" required>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 text-sm mb-1.5">Days Until Exam</label>
+              <input type="number" id="checkin-days" min="0" value="7" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-calm-400 focus:bg-white text-sm" required>
+            </div>
+          </div>
+
+          <!-- Subject -->
+          <div>
+            <label class="block font-semibold text-slate-700 text-sm mb-1.5">Subject Studied</label>
+            <select id="checkin-subject" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-calm-400 focus:bg-white text-sm">
+              <option>Physics</option><option>Chemistry</option><option>Math</option>
+              <option>Mock Test</option><option>Revision</option><option>Other</option>
+            </select>
+          </div>
+
+          <!-- Journal -->
+          <div>
+            <label class="block font-semibold text-slate-700 text-sm mb-1.5">How was today, really?</label>
+            <textarea id="checkin-journal" rows="3" placeholder="Write about your day... exam stress, mock tests, self-doubt, anything." class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-calm-400 focus:bg-white text-sm resize-none" required></textarea>
+          </div>
+
+          <button type="submit" id="btn-submit" class="w-full py-4 bg-gradient-to-r from-calm-500 to-lavender-500 hover:from-calm-600 hover:to-lavender-600 text-white font-semibold rounded-xl shadow-lg shadow-calm-200/50 text-sm flex items-center justify-center gap-2 transition-all">
+            <span id="btn-text">Decode My Day ⚡</span>
+            <span id="btn-spinner" class="hidden w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Response card -->
+      <div id="checkin-response" class="hidden glass rounded-3xl p-6 sm:p-8 border-calm-200 shadow-xl fade-up">
+        <div class="flex items-center gap-3 mb-4">
+          <div class="w-9 h-9 rounded-lg bg-calm-100 text-calm-600 flex items-center justify-center text-lg">✨</div>
+          <h3 class="heading text-lg font-bold text-slate-900">MindCode Insights</h3>
+        </div>
+        <div class="space-y-4">
+          <div>
+            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Reflection</div>
+            <p id="resp-reflection" class="text-slate-700 text-sm leading-relaxed"></p>
+          </div>
+          <hr class="border-calm-100">
+          <div>
+            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Coping Suggestion</div>
+            <p id="resp-coping" class="text-calm-800 text-sm font-medium leading-relaxed bg-calm-50 p-3.5 border border-calm-100 rounded-xl"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== TAB 2: INSIGHTS ========== -->
+    <section id="pane-insights" class="hidden space-y-6">
+      <div class="glass rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
+        <div class="absolute -top-8 -right-8 w-36 h-36 bg-mint-200/30 rounded-full blur-2xl"></div>
+        <div class="absolute top-6 right-6 float hidden sm:block">
+          <svg width="70" height="70" viewBox="0 0 70 70" fill="none"><circle cx="35" cy="35" r="32" fill="#dcfce7" opacity=".5"/><text x="35" y="43" text-anchor="middle" font-size="28">📈</text></svg>
+        </div>
+        <h2 class="heading text-2xl font-bold text-slate-900 mb-1">Mood & Stress History</h2>
+        <p class="text-sm text-slate-500 mb-6">Track mood over your last 14 entries.</p>
+        <div class="relative h-64 sm:h-80 w-full flex items-center justify-center">
+          <canvas id="moodChart" class="hidden"></canvas>
+          <div id="no-chart" class="text-center text-slate-400 italic p-6">No entries yet. Submit your first check-in to see the graph.</div>
+        </div>
+      </div>
+
+      <div class="glass rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
+        <div class="absolute -bottom-8 -left-8 w-36 h-36 bg-lavender-200/20 rounded-full blur-2xl"></div>
+        <div class="flex items-center justify-between flex-wrap gap-2 mb-6">
+          <div>
+            <h2 class="heading text-2xl font-bold text-slate-900 mb-1">Stress Pattern Decoder</h2>
+            <p class="text-sm text-slate-500">AI analysis correlating sleep, subjects, and stress.</p>
+          </div>
+          <button id="btn-refresh" onclick="fetchInsights(true)" class="hidden px-4 py-2 border border-calm-200 text-calm-600 hover:bg-calm-50 rounded-xl text-xs font-semibold">🔄 Refresh</button>
+        </div>
+        <div id="insights-box" class="space-y-4">
+          <div class="text-center p-8 bg-slate-50/50 border border-dashed border-slate-200 rounded-2xl">
+            <span class="text-4xl block mb-3">🔒</span>
+            <div class="text-sm font-semibold text-slate-700">Log a few more days to unlock your patterns.</div>
+            <div class="text-xs text-slate-400 mt-1">Need at least 5 check-ins. (<span id="entry-count">0</span>/5)</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== TAB 3: CHAT ========== -->
+    <section id="pane-chat" class="hidden flex flex-col h-[620px] glass rounded-3xl overflow-hidden shadow-xl">
+      <div class="p-4 border-b border-calm-100/40 bg-calm-50/30 flex flex-wrap justify-between items-center gap-2">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-gradient-to-tr from-calm-500 to-lavender-500 flex items-center justify-center shadow-md">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <div>
+            <h2 class="heading font-bold text-slate-900">MindCode Chat</h2>
+            <p class="text-[11px] text-slate-500">Personalized from your recent check-ins</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <button onclick="clearChat()" class="px-3 py-1.5 border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-600 rounded-lg">🧹 Clear</button>
+          <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="text-xs text-slate-400">Online</span></div>
+        </div>
+      </div>
+
+      <div id="chat-messages" class="flex-1 p-4 overflow-y-auto space-y-4 bg-gradient-to-b from-white/30 to-slate-50/20">
+        <div class="flex items-start gap-3 max-w-[85%] fade-up">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-calm-500 to-lavender-500 text-white flex items-center justify-center text-sm shadow-sm flex-shrink-0">🤖</div>
+          <div class="bg-white border border-slate-100 p-3.5 rounded-2xl rounded-tl-none shadow-sm text-sm text-slate-700 leading-relaxed">
+            Hey there! I'm MindCode — your study companion. I know your recent check-in context, so I can give personalized support. How are you feeling today?
+          </div>
+        </div>
+      </div>
+
+      <div id="chat-typing" class="hidden px-4 py-2 flex items-center gap-2 text-xs text-slate-400 italic">
+        <span class="flex gap-1"><span class="w-1.5 h-1.5 bg-slate-300 rounded-full animate-bounce"></span><span class="w-1.5 h-1.5 bg-slate-300 rounded-full animate-bounce [animation-delay:.15s]"></span><span class="w-1.5 h-1.5 bg-slate-300 rounded-full animate-bounce [animation-delay:.3s]"></span></span>
+        MindCode is thinking...
+      </div>
+
+      <form id="chat-form" class="p-3 border-t border-calm-100/40 bg-white/90 flex gap-2">
+        <input type="text" id="chat-input" placeholder="Talk about study stress, feelings, anything..." class="flex-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-calm-400 focus:bg-white text-sm" autocomplete="off" required>
+        <button type="submit" class="px-5 bg-gradient-to-r from-calm-500 to-lavender-500 hover:from-calm-600 hover:to-lavender-600 text-white rounded-xl text-sm font-semibold shadow-md">Send</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- ─── HELPLINE MODAL ─── -->
+  <div id="helpline-modal" class="hidden fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="max-w-lg w-full bg-white p-6 sm:p-8 rounded-2xl shadow-2xl relative fade-up">
+      <button onclick="closeHelplineModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 text-lg">✕</button>
+      <div class="flex items-center gap-2 mb-4"><span class="text-2xl">❤️</span><h3 class="heading text-xl font-bold">Student Helplines</h3></div>
+      <p class="text-sm text-slate-600 mb-5">Free, private, available 24/7. You are not alone.</p>
+      <div class="space-y-3 mb-5">
+        <div class="flex items-center justify-between p-3 bg-slate-50 border border-slate-100 rounded-xl"><div><div class="font-bold text-sm">iCall</div><div class="text-xs text-slate-500">TISS Helpline</div></div><a href="tel:9152987821" class="px-3 py-1.5 bg-rose-50 text-rose-600 border border-rose-200 rounded-lg text-xs font-bold hover:bg-rose-100">9152987821</a></div>
+        <div class="flex items-center justify-between p-3 bg-slate-50 border border-slate-100 rounded-xl"><div><div class="font-bold text-sm">Vandrevala Foundation</div><div class="text-xs text-slate-500">24/7 Mental Health</div></div><a href="tel:18602662345" class="px-3 py-1.5 bg-rose-50 text-rose-600 border border-rose-200 rounded-lg text-xs font-bold hover:bg-rose-100">1860-2662-345</a></div>
+        <div class="flex items-center justify-between p-3 bg-slate-50 border border-slate-100 rounded-xl"><div><div class="font-bold text-sm">AASRA</div><div class="text-xs text-slate-500">Crisis Counseling</div></div><a href="tel:912227546669" class="px-3 py-1.5 bg-rose-50 text-rose-600 border border-rose-200 rounded-lg text-xs font-bold hover:bg-rose-100">91-22-27546669</a></div>
+        <div class="flex items-center justify-between p-3 bg-slate-50 border border-slate-100 rounded-xl"><div><div class="font-bold text-sm">Emergency</div><div class="text-xs text-slate-500">Police/Medical</div></div><a href="tel:112" class="px-3 py-1.5 bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold hover:bg-slate-200">112</a></div>
+      </div>
+      <button onclick="closeHelplineModal()" class="w-full py-3 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-sm font-semibold">Got it</button>
+    </div>
+  </div>
+
+  <!-- ─── FOOTER ─── -->
+  <footer id="app-footer" class="mt-auto py-5 border-t border-calm-100/40 bg-slate-50/50 text-center text-xs text-slate-400">
+    <div>MindCode is an AI emotional support tool. It does not diagnose. In crisis, contact a professional.</div>
+    <div class="mt-1">&copy; 2026 MindCode. Built with care.</div>
+  </footer>
+
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<script>
+let chatHistory = [];
+let chartInstance = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+  updateMood(5);
+  loadData();
+  checkReminder();
+});
+
+// ── Mood label ───
+const moodDesc = {1:'Overwhelmed',2:'Very Stressed',3:'Stressed',4:'Low',5:'Neutral',6:'Mildly Calm',7:'Calm',8:'Relaxed',9:'Balanced',10:'Excellent'};
+function updateMood(v) { document.getElementById('mood-label').textContent = `${moodDesc[v]||v} (${v}/10)`; }
+
+// ── Tabs ─────────
+function switchTab(id) {
+  ['checkin','insights','chat'].forEach(t => {
+    document.getElementById('pane-'+t).classList.toggle('hidden', t!==id);
+    const btn = document.getElementById('tab-'+t);
+    if (t===id) { btn.classList.add('bg-white','text-calm-600','shadow-sm'); btn.classList.remove('text-slate-500'); }
+    else { btn.classList.remove('bg-white','text-calm-600','shadow-sm'); btn.classList.add('text-slate-500'); }
+  });
+  if (id === 'insights') loadData();
+}
+
+// ── Modals ────────
+function openHelplineModal() { document.getElementById('helpline-modal').classList.remove('hidden'); }
+function closeHelplineModal() { document.getElementById('helpline-modal').classList.add('hidden'); }
+
+function triggerCrisis() {
+  document.getElementById('crisis-override').classList.remove('hidden');
+  ['app-header','app-nav','app-main','app-footer','reminder-banner','helpline-modal'].forEach(id => document.getElementById(id).classList.add('hidden'));
+}
+function dismissCrisis() {
+  document.getElementById('crisis-override').classList.add('hidden');
+  ['app-header','app-nav','app-main','app-footer'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+  document.getElementById('checkin-journal').value = '';
+  document.getElementById('chat-input').value = '';
+}
+
+// ── Check-in form ─
+document.getElementById('checkin-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = document.getElementById('btn-submit');
+  const txt = document.getElementById('btn-text');
+  const spin = document.getElementById('btn-spinner');
+  btn.disabled = true; txt.textContent = 'Decoding...'; spin.classList.remove('hidden');
+
+  try {
+    const body = {
+      mood: document.getElementById('checkin-mood').value,
+      sleep: document.getElementById('checkin-sleep').value,
+      subject: document.getElementById('checkin-subject').value,
+      daysUntilExam: document.getElementById('checkin-days').value,
+      journal: document.getElementById('checkin-journal').value
+    };
+    const res = await fetch('/api/checkin', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.error); }
+    const data = await res.json();
+
+    if (data.crisis_flag === true) { triggerCrisis(); return; }
+
+    document.getElementById('resp-reflection').textContent = data.reflection || '';
+    document.getElementById('resp-coping').textContent = data.coping_suggestion || '';
+    document.getElementById('checkin-response').classList.remove('hidden');
+    document.getElementById('checkin-journal').value = '';
+    loadData();
+  } catch (err) {
+    alert('Error: ' + err.message);
+  } finally {
+    btn.disabled = false; txt.textContent = 'Decode My Day ⚡'; spin.classList.add('hidden');
+  }
+});
+
+// ── Load entries + chart ─
+async function loadData() {
+  try {
+    const res = await fetch('/api/entries');
+    if (!res.ok) return;
+    const entries = await res.json();
+    document.getElementById('entry-count').textContent = entries.length;
+
+    const canvas = document.getElementById('moodChart');
+    const noChart = document.getElementById('no-chart');
+    if (entries.length === 0) { canvas.classList.add('hidden'); noChart.classList.remove('hidden'); return; }
+    canvas.classList.remove('hidden'); noChart.classList.add('hidden');
+
+    const recent = entries.slice(-14);
+    if (chartInstance) chartInstance.destroy();
+    chartInstance = new Chart(canvas.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: recent.map(e => { const d=new Date(e.timestamp); return `${d.getMonth()+1}/${d.getDate()} (${e.subject})`; }),
+        datasets: [{
+          label: 'Mood',
+          data: recent.map(e => e.mood),
+          borderColor: '#3d63ff', backgroundColor: 'rgba(61,99,255,.12)',
+          borderWidth: 3, tension: .35, fill: true,
+          pointBackgroundColor: '#2845e0', pointRadius: 5, pointHoverRadius: 7
+        },{
+          label: 'Sleep (h)',
+          data: recent.map(e => e.sleep),
+          borderColor: '#4ade80', backgroundColor: 'rgba(74,222,128,.08)',
+          borderWidth: 2, tension: .35, fill: false, borderDash: [5,5],
+          pointRadius: 3, pointHoverRadius: 5
+        }]
+      },
+      options: { responsive:true, maintainAspectRatio:false, scales:{ y:{min:0,max:10,ticks:{stepSize:1},grid:{color:'rgba(0,0,0,.04)'}}, x:{grid:{display:false}} }, plugins:{ legend:{position:'bottom',labels:{usePointStyle:true,padding:20}} } }
+    });
+
+    fetchInsights(false);
+  } catch(e) { console.error(e); }
+}
+
+// ── Insights ─────
+async function fetchInsights(force) {
+  const box = document.getElementById('insights-box');
+  const btn = document.getElementById('btn-refresh');
+  try {
+    const countRes = await fetch('/api/entries'); const entries = await countRes.json();
+    document.getElementById('entry-count').textContent = entries.length;
+    if (entries.length < 5) {
+      btn.classList.add('hidden');
+      box.innerHTML = `<div class="text-center p-8 bg-slate-50/50 border border-dashed border-slate-200 rounded-2xl"><span class="text-4xl block mb-3">🔒</span><div class="text-sm font-semibold text-slate-700">Log a few more days to unlock your patterns.</div><div class="text-xs text-slate-400 mt-1">Need at least 5 check-ins. (${entries.length}/5)</div></div>`;
+      return;
+    }
+    btn.classList.remove('hidden');
+    if (force) box.innerHTML = '<div class="text-center p-6 text-slate-400 italic">Analyzing patterns...</div>';
+
+    const res = await fetch('/api/insights');
+    if (!res.ok) { const e = await res.json(); throw new Error(e.error); }
+    const data = await res.json();
+
+    if (data.insights && data.insights.length) {
+      const icons = ['⚡','💡','📈','🔬'];
+      box.innerHTML = data.insights.map((ins,i) => `
+        <div class="flex gap-4 p-5 bg-gradient-to-tr from-white to-calm-50/20 border border-calm-100/50 rounded-2xl shadow-sm lift">
+          <div class="w-10 h-10 rounded-xl bg-calm-100 text-calm-600 flex items-center justify-center flex-shrink-0 font-bold text-lg">${icons[i]||'💡'}</div>
+          <div><h4 class="heading text-sm font-bold text-slate-800 mb-1">Pattern #${i+1}</h4><p class="text-slate-600 text-sm leading-relaxed">${ins}</p></div>
+        </div>`).join('');
+    }
+  } catch(e) { if (force) alert('Insights error: '+e.message); }
+}
+
+// ── Chat ─────────
+document.getElementById('chat-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim();
+  if (!msg) return;
+
+  addChat('user', msg);
+  input.value = '';
+  document.getElementById('chat-typing').classList.remove('hidden');
+  scrollChat();
+
+  try {
+    const res = await fetch('/api/chat', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ message: msg, history: chatHistory }) });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.error); }
+    const data = await res.json();
+
+    if (data.crisis_flag === true) { triggerCrisis(); return; }
+
+    addChat('assistant', data.reply);
+    chatHistory.push({ role:'user', text: msg });
+    chatHistory.push({ role:'assistant', text: data.reply });
+  } catch(err) {
+    addChat('assistant', `Sorry, I hit an error: ${err.message}`);
+  } finally {
+    document.getElementById('chat-typing').classList.add('hidden');
+    scrollChat();
+  }
+});
+
+function addChat(role, text) {
+  const box = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = `flex items-start gap-3 max-w-[85%] fade-up ${role==='user'?'ml-auto flex-row-reverse':''}`;
+
+  const av = document.createElement('div');
+  av.className = `w-8 h-8 rounded-lg flex items-center justify-center text-sm shadow-sm flex-shrink-0 ${role==='user'?'bg-slate-700 text-white':'bg-gradient-to-tr from-calm-500 to-lavender-500 text-white'}`;
+  av.textContent = role==='user'?'🧑':'🤖';
+
+  const bubble = document.createElement('div');
+  bubble.className = `p-3.5 rounded-2xl text-sm leading-relaxed shadow-sm ${role==='user'?'bg-calm-500 text-white rounded-tr-none':'bg-white border border-slate-100 text-slate-700 rounded-tl-none'}`;
+  bubble.textContent = text;
+
+  div.appendChild(av); div.appendChild(bubble); box.appendChild(div);
+  scrollChat();
+}
+
+function scrollChat() { const c = document.getElementById('chat-messages'); c.scrollTop = c.scrollHeight; }
+
+function clearChat() {
+  chatHistory = [];
+  document.getElementById('chat-messages').innerHTML = `
+    <div class="flex items-start gap-3 max-w-[85%] fade-up">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-calm-500 to-lavender-500 text-white flex items-center justify-center text-sm shadow-sm flex-shrink-0">🤖</div>
+      <div class="bg-white border border-slate-100 p-3.5 rounded-2xl rounded-tl-none shadow-sm text-sm text-slate-700 leading-relaxed">
+        Chat cleared! How are you feeling right now?
+      </div>
+    </div>`;
+}
+
+// ── Reminder ─────
+async function checkReminder() {
+  try {
+    const res = await fetch('/api/reminder-status');
+    if (res.ok) { const d = await res.json(); if (d.pending_reminder) document.getElementById('reminder-banner').classList.remove('hidden'); }
+  } catch {}
+}
+</script>
+</body>
+</html>
