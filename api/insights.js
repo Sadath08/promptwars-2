@@ -1,11 +1,14 @@
 import { readDb, callOpenAI } from './_helpers.js';
+import { hasEnoughEntries } from '../lib/validators.js';
+import { applyApiSecurity } from './_security.js';
 
 export default async function handler(req, res) {
+  applyApiSecurity(res);
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method Not Allowed' });
 
   try {
     const db = readDb();
-    if (db.length < 5) return res.status(400).json({ error: 'Need at least 5 check-ins to unlock patterns.' });
+    if (!hasEnoughEntries(db.length)) return res.status(400).json({ error: 'Need at least 5 check-ins to unlock patterns.' });
 
     const history = db.map((e, i) =>
       `#${i+1} (${new Date(e.timestamp).toLocaleDateString()}): Mood ${e.mood}/10, Sleep ${e.sleep}h, Subject: ${e.subject}, Days left: ${e.daysUntilExam}. Journal: "${e.journal}"`

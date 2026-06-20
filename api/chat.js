@@ -1,18 +1,20 @@
 import { readDb, callOpenAI } from './_helpers.js';
+import { validateChat } from '../lib/validators.js';
+import { applyApiSecurity } from './_security.js';
 
 export default async function handler(req, res) {
+  applyApiSecurity(res);
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
 
   try {
-    const { message, history } = req.body;
-    if (!message) return res.status(400).json({ error: 'Message required' });
+    const { message, history } = validateChat(req.body);
 
     const db = readDb();
     const recent = db.slice(-5).map((e, i) =>
       `Check-in #${i+1}: Mood ${e.mood}/10, Sleep ${e.sleep}h, Subject: ${e.subject}, "${e.journal}"`
     ).join('\n');
 
-    const msgs = (history || []).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
+    const msgs = history.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
     msgs.push({ role: 'user', content: message });
 
     const result = await callOpenAI(
@@ -29,6 +31,6 @@ Rules:
     return res.status(200).json(result);
   } catch (err) {
     console.error('[chat]', err.message);
-    return res.status(500).json({ error: err.message });
+    return res.status(err.status || 500).json({ error: err.message });
   }
 }

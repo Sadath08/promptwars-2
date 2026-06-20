@@ -1,18 +1,17 @@
 import { readDb, writeDb, callOpenAI } from './_helpers.js';
+import { validateCheckin } from '../lib/validators.js';
+import { applyApiSecurity } from './_security.js';
 
 export default async function handler(req, res) {
+  applyApiSecurity(res);
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
 
   try {
-    const { mood, sleep, subject, daysUntilExam, journal } = req.body;
-    if (!journal) return res.status(400).json({ error: 'Missing required fields' });
-
+    const validated = validateCheckin(req.body);
     const entry = {
       id: Date.now().toString(),
       timestamp: new Date().toISOString(),
-      mood: Number(mood), sleep: Number(sleep),
-      subject: String(subject), daysUntilExam: Number(daysUntilExam),
-      journal: String(journal)
+      ...validated
     };
     const db = readDb(); db.push(entry); writeDb(db);
 
@@ -28,6 +27,6 @@ Analyze this student's check-in and return JSON: {"reflection":"","coping_sugges
     return res.status(200).json(result);
   } catch (err) {
     console.error('[checkin]', err.message);
-    return res.status(500).json({ error: err.message });
+    return res.status(err.status || 500).json({ error: err.message });
   }
 }

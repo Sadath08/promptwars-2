@@ -2,19 +2,14 @@ import http from 'http';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { readDb, writeDb } from './lib/db.js';
+import { validateCheckin, validateChat, hasEnoughEntries } from './lib/validators.js';
+import { SECURITY_HEADERS, MAX_BODY_BYTES, RateLimiter, getClientKey } from './lib/security.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const LOCAL_DB = path.join(__dirname, 'db.json');
-const DB_PATH = process.env.VERCEL ? path.join('/tmp', 'mindcode-db.json') : LOCAL_DB;
 const PORT = 3000;
-
-function ensureDb() {
-  if (process.env.VERCEL && !fs.existsSync(DB_PATH)) {
-    const seed = fs.existsSync(LOCAL_DB) ? fs.readFileSync(LOCAL_DB, 'utf8') : '[]';
-    fs.writeFileSync(DB_PATH, seed, 'utf8');
-  }
-}
+const rateLimiter = new RateLimiter(40, 60000);
 
 // ── Load .env.local ──────────────────────────────────────────────────
 const envPath = path.join(__dirname, '.env.local');
@@ -30,21 +25,6 @@ if (fs.existsSync(envPath)) {
     }
   });
 }
-
-// ── Simple JSON DB helpers ───────────────────────────────────────────
-function readDb() {
-  ensureDb();
-  try {
-    return JSON.parse(fs.readFileSync(DB_PATH, 'utf8') || '[]');
-  } catch { return []; }
-}
-function writeDb(data) {
-  ensureDb();
-  fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2), 'utf8');
-}
-
-// ── Reminder state (in-memory, resets on restart — good enough for demo) ─
-let pendingReminder = false;
 
 // ── OpenAI helper ────────────────────────────────────────────────────
 async function callOpenAI(systemPrompt, messages) {
@@ -76,18 +56,15 @@ async function callOpenAI(systemPrompt, messages) {
 // ── Route handlers ───────────────────────────────────────────────────
 
 async function handleCheckin(body) {
-  const { mood, sleep, subject, daysUntilExam, journal } = body;
-  if (!journal) throw Object.assign(new Error('Missing required fields'), { status: 400 });
-
+  const validated = validateCheckin(body);
   const entry = {
     id: Date.now().toString(),
     timestamp: new Date().toISOString(),
-    mood: Number(mood), sleep: Number(sleep),
-    subject: String(subject), daysUntilExam: Number(daysUntilExam),
-    journal: String(journal)
+    ...validated
   };
-  const db = readDb(); db.push(entry); writeDb(db);
-  pendingReminder = false;
+  const db = readDb();
+  db.push(entry);
+  writeDb(db);
 
   const sys = `You are MindCode, a supportive AI companion for exam students.
 Analyze this student's check-in and return JSON: {"reflection":"","coping_suggestion":"","crisis_flag":false}
@@ -102,10 +79,12 @@ Analyze this student's check-in and return JSON: {"reflection":"","coping_sugges
 
 async function handleInsights() {
   const db = readDb();
-  if (db.length < 5) throw Object.assign(new Error('Need at least 5 check-ins to unlock patterns.'), { status: 400 });
+  if (!hasEnoughEntries(db.length)) {
+    throw Object.assign(new Error('Need at least 5 check-ins to unlock patterns.'), { status: 400 });
+  }
 
   const history = db.map((e, i) =>
-    `#${i+1} (${new Date(e.timestamp).toLocaleDateString()}): Mood ${e.mood}/10, Sleep ${e.sleep}h, Subject: ${e.subject}, Days left: ${e.daysUntilExam}. Journal: "${e.journal}"`
+    `#${i + 1} (${new Date(e.timestamp).toLocaleDateString()}): Mood ${e.mood}/10, Sleep ${e.sleep}h, Subject: ${e.subject}, Days left: ${e.daysUntilExam}. Journal: "${e.journal}"`
   ).join('\n');
 
   const sys = `You are MindCode, a pattern decoder. Analyze this student's check-in history and find hidden stress correlations.
@@ -117,16 +96,15 @@ Return JSON: {"insights":["","",""]}
 }
 
 async function handleChat(body) {
-  const { message, history } = body;
-  if (!message) throw Object.assign(new Error('Message required'), { status: 400 });
+  const { message, history } = validateChat(body);
 
   const db = readDb();
   const recent = db.slice(-5).map((e, i) =>
-    `Check-in #${i+1}: Mood ${e.mood}/10, Sleep ${e.sleep}h, Subject: ${e.subject}, "${e.journal}"`
+    `Check-in #${i + 1}: Mood ${e.mood}/10, Sleep ${e.sleep}h, Subject: ${e.subject}, "${e.journal}"`
   ).join('\n');
 
   const sys = `You are MindCode, a warm, empathetic companion for a student preparing for exams.
-Recent check-in context:\n${recent || "No entries yet."}\n
+Recent check-in context:\n${recent || 'No entries yet.'}\n
 Rules:
 - Return JSON: {"reply":"","crisis_flag":false}
 - crisis_flag: true ONLY for suicidal ideation, self-harm, hopelessness about living. Use your judgment.
@@ -134,58 +112,89 @@ Rules:
 - Validate feelings first, never dismiss. Never diagnose conditions. Not a tutor.
 - Keep replies conversational, 2-4 sentences. Reference their check-in data when relevant.`;
 
-  const msgs = (history || []).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
+  const msgs = history.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
   msgs.push({ role: 'user', content: message });
 
   return await callOpenAI(sys, msgs);
 }
 
-function handleEntries() { return readDb(); }
+function handleEntries() {
+  return readDb();
+}
 
 function handleReminder() {
   const db = readDb();
   const today = new Date().toISOString().split('T')[0];
   const has = db.some(e => new Date(e.timestamp).toISOString().split('T')[0] === today);
-  pendingReminder = !has;
-  return { pending_reminder: pendingReminder, today, hasTodayCheckin: has };
+  return { pending_reminder: !has, today, hasTodayCheckin: has };
 }
 
-function handleReminderStatus() { return { pending_reminder: pendingReminder }; }
+function handleReminderStatus() {
+  const db = readDb();
+  const today = new Date().toISOString().split('T')[0];
+  const has = db.some(e => new Date(e.timestamp).toISOString().split('T')[0] === today);
+  return { pending_reminder: !has };
+}
 
 // ── HTTP server ──────────────────────────────────────────────────────
 
 async function parseBody(req) {
-  return new Promise(resolve => {
+  return new Promise((resolve, reject) => {
     let b = '';
-    req.on('data', c => b += c);
-    req.on('end', () => { try { resolve(JSON.parse(b)); } catch { resolve({}); } });
+    let size = 0;
+    req.on('data', chunk => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(Object.assign(new Error('Request body too large'), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      b += chunk;
+    });
+    req.on('end', () => {
+      try { resolve(b ? JSON.parse(b) : {}); }
+      catch { reject(Object.assign(new Error('Invalid JSON body'), { status: 400 })); }
+    });
   });
 }
 
+function applySecurityHeaders(res) {
+  for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+    res.setHeader(key, value);
+  }
+}
+
 const server = http.createServer(async (req, res) => {
-  // CORS
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  applySecurityHeaders(res);
+  res.setHeader('Access-Control-Allow-Origin', process.env.ALLOWED_ORIGIN || '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
 
+  const clientKey = getClientKey(req);
+  if (!rateLimiter.isAllowed(clientKey)) {
+    res.writeHead(429, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Too many requests. Please wait a moment.' }));
+    return;
+  }
+
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
 
-  // API routes
   if (p.startsWith('/api/')) {
-    const body = req.method === 'POST' ? await parseBody(req) : null;
     res.setHeader('Content-Type', 'application/json');
     try {
+      const body = req.method === 'POST' ? await parseBody(req) : null;
       let result;
       if (p === '/api/checkin' && req.method === 'POST') result = await handleCheckin(body);
       else if (p === '/api/insights' && req.method === 'GET') result = await handleInsights();
       else if (p === '/api/chat' && req.method === 'POST') result = await handleChat(body);
       else if (p === '/api/entries' && req.method === 'GET') result = handleEntries();
-      else if (p === '/api/reminder') result = handleReminder();
-      else if (p === '/api/reminder-status') result = handleReminderStatus();
+      else if (p === '/api/reminder' && req.method === 'GET') result = handleReminder();
+      else if (p === '/api/reminder-status' && req.method === 'GET') result = handleReminderStatus();
       else { res.writeHead(404); res.end(JSON.stringify({ error: 'Not found' })); return; }
-      res.writeHead(200); res.end(JSON.stringify(result));
+      res.writeHead(200);
+      res.end(JSON.stringify(result));
     } catch (err) {
       console.error(`[${p}]`, err.message);
       res.writeHead(err.status || 500);
@@ -194,13 +203,14 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Static files from public/
   let fp = path.join(__dirname, 'public', p === '/' ? 'index.html' : p);
   if (!fs.existsSync(fp) || fs.statSync(fp).isDirectory()) fp = path.join(__dirname, 'public', 'index.html');
 
   const ext = path.extname(fp);
-  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
-    '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+  const types = {
+    '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
+    '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml'
+  };
   fs.readFile(fp, (err, data) => {
     if (err) { res.writeHead(500); res.end('Error'); return; }
     res.writeHead(200, { 'Content-Type': types[ext] || 'text/html' });
